@@ -52,9 +52,6 @@ def apply_filters(
     year_end: int,
     selected_drivers: list[str],
     selected_teams: list[str],
-    selected_gps: list[str],
-    only_points: bool,
-    grid_choice: str,
 ) -> pd.DataFrame:
     """
     Applica i filtri scelti in sidebar e restituisce solo
@@ -75,24 +72,6 @@ def apply_filters(
     if selected_teams:
         df_filtered = df_filtered[df_filtered["team"].isin(selected_teams)]
 
-    # GP / circuiti
-    if selected_gps:
-        df_filtered = df_filtered[df_filtered["name"].isin(selected_gps)]
-
-    # solo risultati a punti
-    if only_points:
-        df_filtered = df_filtered[df_filtered["points"] > 0]
-
-    # fascia di griglia
-    if grid_choice == "Top 5 (1–5)":
-        df_filtered = df_filtered[df_filtered["grid"].between(1, 5)]
-    elif grid_choice == "6–10":
-        df_filtered = df_filtered[df_filtered["grid"].between(6, 10)]
-    elif grid_choice == "11–20":
-        df_filtered = df_filtered[df_filtered["grid"].between(11, 20)]
-    elif grid_choice == "Oltre 20":
-        df_filtered = df_filtered[df_filtered["grid"] > 20]
-
     # teniamo solo risultati classificati
     df_race = df_filtered[df_filtered["positionOrder"].notna()]
     return df_race
@@ -103,6 +82,12 @@ def apply_filters(
 df = load_data()
 
 st.title("🏎️ F1 Dashboard – World Championship")
+
+# TODO [Challenge 0 - opzionale]:
+# Aggiungi qui uno st.markdown(...) con una "domanda" a cui vorresti rispondere nella tua dashboard,
+# per esempio:
+# st.markdown("**Domanda guida:** chi è stato il pilota più dominante negli anni selezionati?")
+
 
 # ---- FILTRI SIDEBAR ---- #
 st.sidebar.header("Filtri base")
@@ -134,22 +119,18 @@ selected_teams = st.sidebar.multiselect(
     default=[],
 )
 
+# CHALLENGE 1: Filtri avanzati nella sidebar
+# Qui sotto c'è una possibile soluzione già pronta:
+# nella lezione puoi mostrare prima un placeholder e poi arrivare a questo codice.
 with st.sidebar.expander("Filtri avanzati"):
-    selected_gps = st.multiselect(
-        "Gran Premi (opzionale)",
-        gps_list,
-        default=[],
+    st.caption(
+        "💡 Challenge 1: qui vanno i filtri avanzati "
+        "(GP specifici, solo risultati a punti -> usare st.checkbox(), fascia di griglia)."
     )
-
-    only_points = st.checkbox(
-        "Solo risultati a punti",
-        value=False,
-    )
-
-    grid_choice = st.selectbox(
-        "Fascia di griglia di partenza",
-        ["Tutte", "Top 5 (1–5)", "6–10", "11–20", "Oltre 20"],
-    )
+    # TODO (challenge): aggiungi qui:
+    # - un multiselect per scegliere uno o più GP (usando gps_list)
+    # - una checkbox 'Solo risultati a punti'
+    # - una selectbox per la fascia di griglia di partenza
 
 df_race = apply_filters(
     df=df,
@@ -157,9 +138,6 @@ df_race = apply_filters(
     year_end=year_end,
     selected_drivers=selected_drivers,
     selected_teams=selected_teams,
-    selected_gps=selected_gps,
-    only_points=only_points,
-    grid_choice=grid_choice,
 )
 
 st.sidebar.markdown("---")
@@ -193,14 +171,6 @@ wins_by_driver = (
     .head(10)
 )
 
-points_by_team = (
-    df_race.groupby("team")["points"]
-    .sum()
-    .reset_index()
-    .sort_values("points", ascending=False)
-    .head(10)
-)
-
 fig_drivers = px.bar(
     wins_by_driver,
     x="driver_name",
@@ -209,17 +179,20 @@ fig_drivers = px.bar(
 )
 fig_drivers.update_layout(xaxis_title="Pilota", yaxis_title="Vittorie")
 
-fig_teams = px.bar(
-    points_by_team,
-    x="team",
-    y="points",
-    title="Top 10 team per punti",
-)
-fig_teams.update_layout(xaxis_title="Team", yaxis_title="Punti")
-
 col_a, col_b = st.columns(2)
 col_a.plotly_chart(fig_drivers, use_container_width=True)
-col_b.plotly_chart(fig_teams, use_container_width=True)
+
+# CHALLENGE 2: grafico Plotly "Top 10 team per punti"
+# Hint:
+# - costruisci points_by_team raggruppando df_race per "team" e sommando i punti
+# - ordina in modo decrescente e prendi i primi 10
+# - crea un bar chart simile a quello dei piloti (x="team", y="points")
+# - visualizza il grafico in col_b.plotly_chart(fig_teams, use_container_width=True)
+with col_b:
+    st.info(
+        "💡 Challenge 2: aggiungi qui un grafico Plotly "
+        '"Top 10 team per punti" usando i dati filtrati (df_race).'
+    )
 
 st.markdown("---")
 
@@ -289,39 +262,21 @@ with col_c:
 with col_d:
     st.markdown("**Partire davanti aiuta davvero? (Seaborn)**")
 
-    # ci concentriamo sulle prime 20 posizioni in griglia
-    df_prob = df_race[df_race["grid"].between(1, 20)].copy()
-    df_prob["scored_points"] = df_prob["points"] > 0
-
-    prob_by_grid = (
-        df_prob.groupby("grid")["scored_points"]
-        .mean()
-        .reset_index()
+    # CHALLENGE 3: grafico Seaborn "probabilità di andare a punti" in base alla griglia
+    # Hint:
+    # - filtra df_race sulle griglie tra 1 e 20
+    #   df_prob = df_race[df_race["grid"].between(1, 20)].copy()
+    # - crea una colonna booleana "scored_points" = points > 0
+    # - raggruppa per "grid" e calcola la media di scored_points
+    #   prob_by_grid = df_prob.groupby("grid")["scored_points"].mean().reset_index()
+    # - usa sns.lineplot(data=prob_by_grid, x="grid", y="scored_points", marker="o")
+    # - imposta l'asse y tra 0 e 1 e inverti l'asse x (P1 a sinistra)
+    st.info(
+        "💡 Challenge 3: qui va il grafico Seaborn che mostra la probabilità "
+        "di andare a punti in base alla posizione di partenza (griglia 1–20)."
     )
 
-    fig_sns, ax2 = plt.subplots(figsize=(5, 3))
-    sns.lineplot(
-        data=prob_by_grid,
-        x="grid",
-        y="scored_points",
-        marker="o",
-        ax=ax2,
-    )
-
-    ax2.set_xlabel("Posizione di partenza (grid)")
-    ax2.set_ylabel("Probabilità di andare a punti")
-    ax2.set_ylim(0, 1)
-    ax2.invert_xaxis()  # così la P1 è a sinistra
-    ax2.set_title(
-        "Probabilità di finire a punti\nin base alla griglia (1–20)"
-    )
-
-    st.pyplot(fig_sns)
-    st.caption(
-        "Ogni punto rappresenta la percentuale di volte in cui chi partiva "
-        "in quella posizione è arrivato in zona punti. "
-        "Linea decrescente = partire davanti aiuta."
-    )
+st.markdown("---")
 
 # ---- DATI GREZZI ---- #
 st.subheader("📄 Risultati gara (dati grezzi)")
@@ -334,90 +289,40 @@ st.dataframe(
 )
 
 
-# --- SOLUZIONE CHALLENGE PLOTLY ---
+# --- CHALLENGE 4 (opzionale): Δ punti per team OPPURE boxplot ---
 
-st.subheader("Δ Punti per team tra la prima e l'ultima stagione selezionata")
+st.subheader("Analisi avanzate sulla performance dei team / griglia")
 
-years_in_data = sorted(df_race["year"].unique())
-
-if len(years_in_data) >= 2:
-    first_year = years_in_data[0]
-    last_year = years_in_data[-1]
-
-    # punti totali per team nei due anni estremi
-    points_by_team_year = (
-        df_race[df_race["year"].isin([first_year, last_year])]
-        .groupby(["team", "year"])["points"]
-        .sum()
-        .reset_index()
-    )
-
-    # trasformiamo in tabella wide: colonne = anni, righe = team
-    pivot = (
-        points_by_team_year
-        .pivot(index="team", columns="year", values="points")
-        .fillna(0)
-    )
-
-    # calcoliamo la variazione
-    pivot["delta"] = pivot[last_year] - pivot[first_year]
-    pivot_sorted = pivot.sort_values("delta", ascending=False).reset_index()
-
-    fig_delta = px.bar(
-        pivot_sorted,
-        x="team",
-        y="delta",
-        title=f"Variazione punti per team tra {first_year} e {last_year}",
-        color="delta",
-        color_continuous_scale="RdYlGn",
-    )
-
-    fig_delta.update_layout(
-        xaxis_title="Team",
-        yaxis_title="Δ Punti (ultimo anno - primo anno)",
-        xaxis_tickangle=-45,
-    )
-
-    st.plotly_chart(fig_delta, use_container_width=True)
-else:
-    st.info(
-        "Per vedere la variazione nel tempo seleziona almeno due stagioni "
-        "nell'intervallo anni."
-    )
-
-
-# --- SOLUZIONE CHALLENGE MATPLOTLIB + SEABORN ---
-
-st.subheader("Distribuzione posizioni finali: Top 1–5 vs 11–20 (Seaborn + Matplotlib)")
-
-# consideriamo solo griglie tra 1 e 20
-df_box = df_race[df_race["grid"].between(1, 20)].copy()
-
-# creiamo i due gruppi
-df_box["group"] = pd.cut(
-    df_box["grid"],
-    bins=[0, 5, 20],
-    labels=["Top 1–5", "11–20"],
-    include_lowest=True,
+st.caption(
+    "💡 Challenge 4 (opzionale): scegli una delle due strade (o entrambe):\n"
+    "- A) grafico Plotly del Δ punti per team tra primo e ultimo anno selezionati\n"
+    "- B) boxplot Seaborn + Matplotlib sulle posizioni finali Top 1–5 vs 11–20"
 )
 
-df_box = df_box[df_box["group"].notna()]
+# Variante A) Δ punti per team (Plotly)
+st.markdown("**Variante A – Δ punti per team (Plotly)**")
 
-if not df_box.empty:
-    fig_box, ax = plt.subplots(figsize=(5, 3))
+# Hint:
+# - prendi gli anni presenti dopo i filtri: years_in_data = sorted(df_race['year'].unique())
+# - se ci sono almeno 2 anni, definisci first_year e last_year
+# - filtra df_race su questi due anni e calcola i punti totali per team e anno
+# - fai un pivot con righe=team, colonne=anno, valori=punti
+# - crea una colonna 'delta' = punti_last_year - punti_first_year
+# - costruisci un bar chart Plotly con x=team, y=delta, color=delta
+st.info(
+    "👉 TODO Challenge 4A: implementa qui il grafico Plotly che mostra la "
+    "variazione di punti per team tra il primo e l'ultimo anno selezionati."
+)
 
-    sns.boxplot(
-        data=df_box,
-        x="group",
-        y="positionOrder",
-        ax=ax,
-    )
+# Variante B) Boxplot Top 1–5 vs 11–20
+st.markdown("**Variante B – Boxplot Top 1–5 vs 11–20 (Seaborn + Matplotlib)**")
 
-    ax.invert_yaxis()  # 1 è meglio di 20
-    ax.set_xlabel("Gruppo di partenza")
-    ax.set_ylabel("Posizione finale")
-    ax.set_title("Distribuzione delle posizioni finali\nTop 1–5 vs 11–20")
-
-    st.pyplot(fig_box)
-else:
-    st.info("Nessun dato disponibile per le fasce di griglia selezionate.")
+# Hint:
+# - filtra df_race sulle griglie tra 1 e 20
+# - crea una colonna 'group' con due categorie: 'Top 1–5' e '11–20' usando pd.cut
+# - disegna un boxplot con sns.boxplot(data=..., x='group', y='positionOrder')
+# - inverti l'asse y (posizione 1 è migliore di 20)
+st.info(
+    "👉 TODO Challenge 4B: implementa qui un boxplot che confronta le posizioni "
+    "finali dei piloti partiti in Top 1–5 vs quelli partiti 11–20."
+)
